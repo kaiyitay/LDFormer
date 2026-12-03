@@ -1,0 +1,19 @@
+output/
+*.pyc
+__pycache__/
+.pytest_cache/
+.DS_Store
+config.yaml
+*.pgen
+*.pvar
+*.psam
+*.bed
+*.bim
+*.fam
+*.pt
+
+*.egg-info/
+
+# Individual-level outputs: never commit
+*_ids.tsv
+*predictions*.tsv

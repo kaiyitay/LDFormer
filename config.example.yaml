@@ -1,0 +1,112 @@
+# LDFormer configuration. Copy to config.yaml and fill in `inputs`.
+# Defaults are the study configuration.
+
+inputs:
+  genotype_prefix: /path/to/cohort  # .pgen and .bed sets, GRCh37
+  phenotype_tsv: /path/to/phenotype.tsv  # FID IID LDL Age Sex
+  vep_table: /path/to/vep.tsv.gz    # VEP tab output, required
+  gwas_catalog: null                # optional; rebuilds lead list
+
+output_root: ./output
+
+# LD block construction
+blocks:
+  lead_snps: resources/lead_snps_eas_ldl.tsv
+  search_window_bp: 1000000         # +/- around each lead
+  lead_expand_r2: 0.10              # lead -> locus
+  within_locus_r2: 0.80             # LD graph edges -> blocks
+  prune_r2: 0.80                    # lead SNP pruning
+  catalogue_columns:                # used only with gwas_catalog
+    rsid: SNPS
+    chrom: CHR_ID
+    pos: CHR_POS
+    trait: DISEASE/TRAIT
+    pvalue: P-VALUE
+    study: STUDY ACCESSION
+
+# Genotype export
+export:
+  pad_cutoff: p95                   # 95th percentile of block size
+  shard_size: 256
+  save_float16: true
+  seed: 42
+  tasks:                            # LDL-C thresholds, mg/dL
+    - name: ldl_190_vs_100
+      low_threshold: 100
+      high_threshold: 190
+      task_code: normal100vshigh190
+    - name: ldl_160_vs_100
+      low_threshold: 100
+      high_threshold: 160
+      task_code: normal100vshigh160
+  split:                            # stratified by outcome
+    train_frac: 0.70
+    val_frac: 0.15
+    test_frac: 0.15
+
+evaluate:
+  split: test
+
+# Model
+model:
+  tokenizer_mode: hierarchical
+  token_dim: 64
+  d_model: 1024
+  n_layers: 12
+  n_heads: 16
+  n_registers: 8
+  mlp_hidden: 3072
+  proj_dropout: 0.20
+  tr_dropout: 0.20
+
+# Training (effective batch size 16 x 16 = 256)
+train:
+  epochs: 115
+  batch_size: 16
+  accum_steps: 16
+  lr: 0.00008
+  weight_decay: 0.10
+  warmup_epochs: 8                  # linear warmup
+  lr_schedule: constant             # constant after warmup
+  clip_norm: 10
+  amp: true
+  seed: 42
+
+# Comparators
+baselines:
+  rf_max_features: [sqrt, 0.02, 0.05, 0.10, 0.20]
+
+prs:
+  weight_files: []                  # optional PRS scoring files
+
+attribution:
+  top_k: 200
+
+# Clinical outcomes (optional)
+outcomes:
+  outcome_file: null
+  id_map: null                      # PatientNo <-> FID/IID
+  n_bins: 10
+  spec: null
+  incident_spec: null
+  index_date_col: IndexDate
+  last_visit_col: LastVisitDate
+  death_date_col: DeathDate
+  cohort_start: "2003-01-01"
+  min_lookback_years: 0
+  bh_model: adj_age_sex_ldl
+  bh_family: kind                   # kind | dir | pooled
+
+# External cohort scoring
+score:
+  checkpoint: null
+  meta_pt: null
+  genotype_prefix: null             # GRCh37
+  phenotype_tsv: null
+  task: null                        # needed if >1 task configured
+  cohort: null                      # output name; default: prefix
+
+compute:
+  threads: 8
+  memory_mb: 32000
+  device: cuda
